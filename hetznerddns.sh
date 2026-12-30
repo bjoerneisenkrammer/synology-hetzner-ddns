@@ -61,6 +61,9 @@ check_and_update() {
 
 	if [[ "$http_code" == "401" || "$http_code" == "403" ]]; then
 		auth_failed=true
+	elif [[ "$http_code" == "404" ]]; then
+		# Record type not configured for this host (e.g. IPv4-only), nothing to update
+		return 0
 	elif [[ ! "$http_code" =~ ^2 ]]; then
 		server_error=true
 	else
@@ -71,9 +74,14 @@ check_and_update() {
 	fi
 }
 
-# Get current IP addresses
-ipv4=$(get_ip 4)
+# Get current IP addresses (one failing lookup must not block the other)
+ipv4=$(get_ip 4 || true)
 ipv6=$(get_ip 6 || true)
+
+if [[ -z "$ipv4" && -z "$ipv6" ]]; then
+	echo "911"
+	exit 0
+fi
 
 # Get zone information
 zone_response=$(curl -s -w "%{http_code}" "https://api.hetzner.cloud/v1/zones" -H "Authorization: Bearer $accessToken")
